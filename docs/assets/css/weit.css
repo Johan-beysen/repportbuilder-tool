@@ -1,0 +1,964 @@
+/* WeIT brand overrides */
+
+:root {
+  --weit-primary: #111111;
+  --weit-accent: #1d9e75;
+  --weit-text: #232a2e;
+  --weit-secondary: #7dd3fc;
+  --weit-warm: #ef9f27;
+  --weit-purple: #534ab7;
+}
+
+body {
+  color: var(--weit-text);
+}
+
+a {
+  color: var(--weit-accent);
+}
+
+.weit-banner-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2256 / 382;
+  overflow: hidden;
+  background: var(--weit-primary);
+}
+
+.weit-banner-art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.weit-banner-code-fix {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.weit-home-banner {
+  margin: 0 0 2rem;
+  border-radius: 8px;
+}
+
+/* ============================================================
+   OWASP Findings Table
+   ============================================================ */
+
+.owasp-findings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  table-layout: fixed;
+}
+
+.owasp-findings-table td:first-child,
+.owasp-findings-table th:first-child {
+  width: 50%;
+}
+
+.owasp-findings-table th,
+.owasp-findings-table td {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #d0d0d0;
+  vertical-align: top;
+}
+
+.owasp-findings-table thead th {
+  background-color: var(--weit-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.owasp-findings-table tbody tr:nth-child(even) td:first-child {
+  background-color: #f5f5f5;
+}
+
+/* Finding cell states */
+.finding-cell {
+  min-width: 220px;
+  transition: background-color 0.2s ease;
+}
+
+/* Eén bevinding per regel — badge + tekst uitlijnen */
+.finding-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  margin-bottom: 0.2em;
+  width: 100%;
+}
+
+.finding-line:last-child {
+  margin-bottom: 0;
+}
+
+.finding-line [class^="sev-"] {
+  flex-shrink: 0;
+}
+
+.finding-cell.sev-group {
+  padding: 0.75rem 1rem;
+  background: #fafafa;
+  border: 1px solid #e8e8e8;
+  border-radius: 4px;
+  margin-bottom: 0.5rem;
+}
+
+.finding-cell.finding-none {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+/* Cel met bevinding: geen achtergrond, badges bepalen de kleur */
+.finding-cell.finding-present {
+  background-color: transparent;
+}
+
+/* ============================================================
+   Expandable OWASP descriptions  (<details>/<summary> in table cells)
+   ============================================================ */
+
+.owasp-findings-table details {
+  cursor: pointer;
+  width: 100%;
+  outline: none;
+  border: none;
+}
+
+.owasp-findings-table details summary:focus,
+.owasp-findings-table details summary:focus-visible {
+  outline: none;
+}
+
+.owasp-findings-table summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.owasp-findings-table summary::before {
+  content: "▶";
+  font-size: 0.6em;
+  color: #999;
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.owasp-findings-table details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.owasp-findings-table details > :not(summary) {
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  color: #555;
+  line-height: 1.5;
+}
+
+/* ============================================================
+   Findings Summary Table  (weit-findings-summary snippet)
+   ============================================================ */
+
+.findings-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  table-layout: fixed;
+}
+
+.findings-summary-table th,
+.findings-summary-table td {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #d0d0d0;
+  vertical-align: middle;
+}
+
+.findings-summary-table thead th {
+  background-color: var(--weit-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.findings-summary-table td:first-child {
+  width: 15%;
+  text-align: center;
+  background-color: #f8f8f8;
+}
+
+/* Empty state — applied by JS when default text is detected */
+.fsev-content.fsev-empty {
+  color: #888888;
+  font-style: italic;
+}
+
+/* ============================================================
+   Individual Finding Card  (weit-finding snippet)
+   ============================================================ */
+
+.finding-card {
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  margin: 1.5rem 0;
+  overflow: hidden;
+}
+
+.finding-card-header {
+  background-color: var(--weit-primary);
+  color: #ffffff;
+  padding: 0.6rem 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.finding-card-meta {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  border-bottom: 1px solid #d0d0d0;
+}
+
+.finding-card-meta td {
+  padding: 0.4rem 0.8rem;
+  border: none;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.finding-card-meta td:first-child {
+  width: 160px;
+  font-weight: 600;
+  color: #555555;
+  background-color: #fafafa;
+}
+
+.finding-card-body {
+  padding: 0.8rem 1rem;
+}
+
+.finding-card-body h4 {
+  margin: 1rem 0 0.3rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--weit-primary);
+  border-bottom: 1px solid #eeeeee;
+  padding-bottom: 0.2rem;
+}
+
+.finding-card-body h4:first-child {
+  margin-top: 0;
+}
+
+/* ============================================================
+   Severity Badges  (<span class="sev-high">HIGH</span>)
+   ============================================================ */
+
+[class^="sev-"] {
+  display: inline-block;
+  padding: 0.1em 0.5em;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-right: 0.3em;
+  vertical-align: middle;
+  min-width: 6em;
+  text-align: center;
+}
+
+.sev-critical { background-color: #c0392b; color: #fff; }
+.sev-high     { background-color: #e74c3c; color: #fff; }
+.sev-medium   { background-color: #e67e22; color: #fff; }
+.sev-low      { background-color: #f39c12; color: #fff; }
+.sev-info     { background-color: #2980b9; color: #fff; }
+
+/* ============================================================
+   Severity Section Headers  (findings overview grouping)
+   ============================================================ */
+
+.findings-section-header {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.45rem 1rem;
+  border-radius: 4px;
+  margin: 2.5rem 0 1rem 0;
+  background-color: #1a1a1a;
+  color: #fff;
+}
+.findings-section-header.sev-critical,
+.findings-section-header.sev-high,
+.findings-section-header.sev-medium,
+.findings-section-header.sev-low,
+.findings-section-header.sev-info { background-color: #1a1a1a; }
+
+.no-findings {
+  color: #888;
+  font-style: italic;
+  margin: 0.5rem 0 1rem 0;
+}
+
+/* ============================================================
+   Risk Overview Table  (<!-- RISK_OVERVIEW --> placeholder)
+   ============================================================ */
+
+.risk-overview-table {
+  width: auto;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.risk-overview-table th,
+.risk-overview-table td {
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #d0d0d0;
+  vertical-align: middle;
+}
+
+.risk-overview-table thead th {
+  background-color: var(--weit-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* ruimte tussen severity-badge en het getal */
+.risk-overview-table td:first-child {
+  min-width: 10rem;
+  padding-right: 3rem;
+}
+
+/* ============================================================
+   Finding Detail Header  (Lua filter: filters/finding-meta.lua)
+   ============================================================ */
+
+.finding-detail-header {
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+}
+
+/* ============================================================
+   Navigation — bold section titles in sidebar
+   ============================================================ */
+
+.sidebar-item-section > .sidebar-item-container > .sidebar-item-text {
+  font-weight: 700;
+}
+
+/* ============================================================
+   Responsive report width
+
+   Quarto houdt de body standaard op ongeveer 952 px. Op grote
+   schermen liet dat een brede, lege strook rechts over. Vanaf
+   1400 px groeit de rapportkolom mee tot maximaal 2400 px.
+   ============================================================ */
+
+@media (min-width: 1400px) {
+  body.docked .page-columns {
+    grid-template-columns:
+      [screen-start] 1.5em
+      [screen-start-inset page-start] minmax(50px, 100px)
+      [page-start-inset] 50px
+      [body-start-outset] 50px
+      [body-start] 1.5em
+      [body-content-start] minmax(500px, clamp(952px, 68vw, 2400px))
+      [body-content-end] 1.5em
+      [body-end] 50px
+      [body-end-outset] minmax(50px, 100px)
+      [page-end-inset] 50px
+      [page-end] 5fr
+      [screen-end-inset] 1.5em
+      [screen-end];
+  }
+}
+
+/* ============================================================
+   Titelblad / Cover Page  (weit-titelblad snippet)
+   ============================================================ */
+
+.titelblad {
+  position: relative;
+  min-height: 85vh;
+  background: var(--weit-primary);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 3rem 3.5rem;
+  margin-bottom: 2rem;
+  overflow: hidden;
+}
+
+.titelblad::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 78% 58%, rgba(29, 158, 117, 0.22), transparent 34%),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.02) 0%, rgba(17, 17, 17, 0.2) 42%, #111111 100%);
+}
+
+.titelblad-logo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 1;
+}
+
+.titelblad-content {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: calc(16.9326% + 2rem) 3.5rem 3rem;
+}
+
+.titelblad-type {
+  order: 2;
+  font-size: clamp(2rem, 3vw, 2.8rem);
+  text-transform: none;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  color: #ffffff;
+  font-weight: 700;
+  margin-bottom: 0.8rem;
+}
+
+.titelblad-type::before {
+  content: "// ";
+  color: var(--weit-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.58em;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: 0.14em;
+}
+
+main.content h1::before {
+  content: "// ";
+  color: var(--weit-accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.72em;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.titelblad-accent {
+  order: 3;
+  width: 2.5rem;
+  height: 3px;
+  background-color: var(--weit-accent);
+  margin-bottom: 1rem;
+}
+
+.titelblad-klant {
+  order: 1;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  max-width: 100%;
+  font-size: clamp(4rem, 7vw, 7.5rem);
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+  text-align: center;
+  margin: 0;
+}
+
+.titelblad-meta {
+  order: 4;
+  display: flex;
+  gap: 3rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.titelblad-meta span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.meta-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.4);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+.meta-value {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 500;
+}
+
+@media (max-width: 700px) {
+  .titelblad {
+    min-height: 42rem;
+    padding: 0;
+  }
+
+  .titelblad-content {
+    padding: calc(16.9326% + 1.25rem) 1.5rem 2rem;
+  }
+
+  .titelblad-klant {
+    font-size: clamp(3.2rem, 15vw, 5rem);
+  }
+
+  .titelblad-type {
+    font-size: clamp(1.65rem, 8vw, 2.2rem);
+  }
+
+  .titelblad-meta {
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+  }
+}
+
+/* ============================================================
+   KMO Portefeuille table
+   ============================================================ */
+
+.kmo-table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.kmo-table td {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid #d0d0d0;
+  vertical-align: middle;
+}
+
+.kmo-table td:first-child {
+  background-color: #fafafa;
+  width: 220px;
+}
+
+/* Editable field — inline fillable input for HTML export */
+
+.editable-field {
+  display: inline-block;
+  min-width: 200px;
+  padding: 2px 6px;
+  border: 1px dashed #bbb;
+  border-radius: 3px;
+  color: #aaa;
+  font-style: italic;
+  cursor: text;
+  outline: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.editable-field:focus {
+  border-style: solid;
+  border-color: var(--weit-accent);
+  color: var(--weit-text);
+  font-style: normal;
+}
+
+.editable-field.editable-filled {
+  border-style: solid;
+  border-color: #bbb;
+  color: var(--weit-text);
+  font-style: normal;
+}
+
+/* ============================================================
+   Task Board
+   ============================================================ */
+
+.task-board {
+  margin-top: 1rem;
+}
+
+.task-status-group {
+  margin-bottom: 2.5rem;
+}
+
+.task-status-group-header {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.45rem 1rem;
+  border-radius: 4px;
+  margin-bottom: 0.8rem;
+  color: #fff;
+}
+
+.task-status-header-in_progress    { background-color: #e67e22; }
+.task-status-header-feedback_needed { background-color: #8e44ad; }
+.task-status-header-todo            { background-color: #7f8c8d; }
+.task-status-header-done            { background-color: #27ae60; }
+.task-status-header-skipped         { background-color: #2c3e50; }
+
+/* Task card */
+
+.task-card {
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  margin-bottom: 0.7rem;
+  overflow: hidden;
+}
+
+.task-card-header {
+  background-color: #f5f5f5;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.9rem;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.task-id {
+  font-family: monospace;
+  color: var(--weit-primary);
+  font-size: 0.85rem;
+  margin-right: 0.2rem;
+}
+
+.task-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--weit-text);
+}
+
+.task-card-meta {
+  padding: 0.3rem 0.9rem;
+  font-size: 0.82rem;
+  color: #555;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.task-meta-label {
+  font-weight: 600;
+  color: #555;
+}
+
+.task-notes {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.88rem;
+  color: #444;
+  white-space: pre-wrap;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.task-card-findings {
+  padding: 0.35rem 0.9rem;
+  font-size: 0.82rem;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.task-card-findings a {
+  margin-right: 0.6rem;
+}
+
+.task-endp-ref {
+  display: inline-block;
+  background: #e8f4f8;
+  border: 1px solid #b8d8e8;
+  border-radius: 3px;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.78rem;
+  font-family: monospace;
+  color: #2471a3;
+}
+
+/* Type badge */
+
+.task-type-badge {
+  display: inline-block;
+  background: #eaf4fb;
+  border: 1px solid #9ecfea;
+  border-radius: 3px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #1a6fa8;
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+}
+
+/* Priority badges */
+
+.task-priority-badge {
+  display: inline-block;
+  border-radius: 3px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.priority-critical { background-color: #c0392b; color: #fff; }
+.priority-high     { background-color: #e67e22; color: #fff; }
+.priority-medium   { background-color: #f1c40f; color: #333; }
+.priority-low      { background-color: #95a5a6; color: #fff; }
+
+/* Status badges */
+
+.task-status-badge {
+  display: inline-block;
+  border-radius: 3px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.status-done             { background-color: #27ae60; color: #fff; }
+.status-in-progress      { background-color: #e67e22; color: #fff; }
+.status-feedback-needed  { background-color: #8e44ad; color: #fff; }
+.status-todo             { background-color: #7f8c8d; color: #fff; }
+.status-skipped          { background-color: #2c3e50; color: #fff; }
+
+/* ============================================================
+   Endpoint Matrix Table
+   ============================================================ */
+
+.endpoint-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.endpoint-matrix-table th,
+.endpoint-matrix-table td {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #d0d0d0;
+  vertical-align: middle;
+}
+
+.endpoint-matrix-table thead th {
+  background-color: var(--weit-primary);
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.matrix-type-header {
+  text-align: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.matrix-endp-label {
+  min-width: 180px;
+  background-color: #fafafa;
+  vertical-align: top !important;
+}
+
+.endp-title { font-size: 0.8rem; color: #555; }
+.endp-url   { font-size: 0.75rem; color: #888; }
+
+.matrix-cell {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.matrix-cell-empty {
+  background-color: #f9f9f9;
+}
+
+.matrix-cell a {
+  display: inline-block;
+  margin: 0.1rem;
+  text-decoration: none;
+}
+
+.matrix-gaps {
+  margin-top: 1.5rem;
+  padding: 0.8rem 1rem;
+  background: #fff8e1;
+  border-left: 3px solid #f9a825;
+  border-radius: 0 4px 4px 0;
+}
+
+.matrix-gaps h3 {
+  margin: 0 0 0.5rem 0;
+  font-size: 0.9rem;
+  color: #e65100;
+}
+
+.matrix-gaps ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+}
+
+/* ============================================================
+   OWASP Task Matrix Table
+   ============================================================ */
+
+.owasp-task-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.owasp-task-matrix-table th,
+.owasp-task-matrix-table td {
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #d0d0d0;
+  vertical-align: top;
+}
+
+.owasp-task-matrix-table thead th {
+  background-color: var(--weit-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.owasp-task-matrix-table tbody tr:nth-child(even) td:first-child {
+  background-color: #f5f5f5;
+}
+
+.owasp-cat-name {
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.owasp-tasks-cell a,
+.owasp-findings-cell a {
+  display: inline-block;
+  margin: 0.15rem 0.3rem 0.15rem 0;
+  white-space: nowrap;
+}
+
+.no-data {
+  color: #ccc;
+  font-style: italic;
+}
+
+/* ============================================================
+   Internal Notes Block  (feedback export only)
+   ============================================================ */
+
+.internal-notes-block {
+  background: #fff9c4;
+  border-left: 3px solid #f9a825;
+  padding: 0.5rem 0.9rem;
+  margin: 0.4rem 0;
+}
+
+.internal-notes-label {
+  display: block;
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: #e65100;
+  margin-bottom: 0.25rem;
+  letter-spacing: 0.03em;
+}
+
+.internal-notes-content {
+  font-size: 0.87rem;
+  color: #5d4037;
+  white-space: pre-wrap;
+}
+
+/* ============================================================
+   Feedback textarea + global block  (feedback export only)
+   ============================================================ */
+
+.feedback-textarea {
+  border: 1px dashed #ccc;
+  border-radius: 4px;
+  padding: 0.55rem 0.8rem;
+  margin: 0.4rem 0;
+  min-height: 3.5rem;
+  font-size: 0.88rem;
+  color: var(--weit-text);
+  background: #fafafa;
+  outline: none;
+  cursor: text;
+}
+
+.feedback-textarea:focus {
+  border-color: var(--weit-accent);
+  border-style: solid;
+  background: #fff;
+}
+
+.feedback-placeholder {
+  color: #bbb !important;
+  font-style: italic;
+}
+
+.feedback-global {
+  border: 2px solid var(--weit-primary);
+  border-radius: 6px;
+  padding: 1rem 1.2rem;
+  margin-bottom: 2rem;
+}
+
+.feedback-global h3 {
+  margin: 0 0 0.5rem 0;
+  font-size: 0.95rem;
+  color: var(--weit-primary);
+}
+
+.feedback-global-textarea {
+  min-height: 5rem;
+  margin: 0;
+}
+
+/* ============================================================
+   Feedback save button  (floating, feedback export only)
+   ============================================================ */
+
+.feedback-save-btn {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  background: var(--weit-primary);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.75rem 1.4rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  z-index: 9999;
+  transition: background-color 0.15s ease;
+}
+
+.feedback-save-btn:hover {
+  background: var(--weit-accent);
+}
+
+@media print {
+  .editable-field {
+    border: none;
+    border-bottom: 1px solid #333;
+    border-radius: 0;
+    color: #000 !important;
+    font-style: normal !important;
+    min-width: 0;
+    padding: 0 2px;
+  }
+}

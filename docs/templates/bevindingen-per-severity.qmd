@@ -1,0 +1,5 @@
+---
+title: "Severity levels"
+---
+
+{{< include _generated/findings_by_severity.md >}}

@@ -1,0 +1,5 @@
+---
+title: "Endpoint Matrix"
+---
+
+{{< include _generated/endpoint_matrix.md >}}

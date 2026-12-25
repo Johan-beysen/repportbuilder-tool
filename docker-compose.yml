@@ -1,0 +1,7 @@
+services:
+  report:
+    build: .
+    volumes:
+      - .:/workspace
+    ports:
+      - "8000:8000"

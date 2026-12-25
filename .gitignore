@@ -1,0 +1,24 @@
+site/
+pdf/
+export/
+_site/
+_generated/
+**/_generated/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.log
+.DS_Store
+Thumbs.db
+
+/.quarto/
+**/*.quarto_ipynb
+
+# Klantrapporten horen NOOIT in git: enkel het voorbeeld wordt bijgehouden
+/docs/reports/*
+!/docs/reports/YYYY-Voorbeeld/
+/_backup/
+.claude/settings.local.json
+.~lock.*
