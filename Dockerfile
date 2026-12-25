@@ -37,8 +37,10 @@ RUN case "${TARGETARCH:-amd64}" in \
     && chmod +x /usr/local/bin/monolith
 
 # Python packages
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.lock .
+RUN pip install --no-cache-dir -r requirements.lock
+
+ENV WEIT_CONTAINER=1 TZ=Europe/Brussels HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 EXPOSE 8000
 

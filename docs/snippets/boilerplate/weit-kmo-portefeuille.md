@@ -8,7 +8,7 @@ Dit adviesverslag werd opgesteld met steun van de kmo-portefeuille van VLAIO, en
 |---|---|
 | **Naam Dienstverlener** | WeIT |
 | **Registratienummer Dienstverlener** | IN TE VULLEN (indien van toepassing) |
-| **Datum Verslag** | 11/06/2025 |
+| **Datum Verslag** | IN TE VULLEN |
 | **Projectnummer Subsidie** | IN TE VULLEN |
 | **Naam Onderaannemer(s)** | NVT |
 

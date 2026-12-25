@@ -1,7 +1,12 @@
 services:
   report:
     build: .
+    # Zelfde gebruiker als op de host, zodat exports niet van root zijn
+    user: "${WEIT_UID:-1000}:${WEIT_GID:-1000}"
+    environment:
+      REPORT: "${REPORT:-YYYY-Voorbeeld}"
     volumes:
       - .:/workspace
     ports:
-      - "8000:8000"
+      # Enkel lokaal: rapporten bevatten vertrouwelijke gegevens
+      - "127.0.0.1:8000:8000"

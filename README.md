@@ -1,170 +1,80 @@
 # WeIT Security Report Builder
 
-Quarto-gebaseerde rapporttool voor WeIT-securityonderzoeken. Findings schrijf je als losse Markdown-bestanden met YAML frontmatter; `prerender.py` genereert automatisch OWASP-tabellen, severity-overzichten en executive summary. De export-pipeline bundelt alles in één zelfstandig HTML- of PDF-bestand.
-
-De tool heeft ook een **Task & Endpoint tracking laag**: endpoints en testtaken bijhouden als losse `.md`-bestanden, met automatische endpoint-matrix, OWASP coverage-tabel en een afgeschermde feedback export voor klantreviews.
-
----
-
-## Stack
-
-| Component | Rol |
-|-----------|-----|
-| **Quarto** | Markdown → HTML site (renderengine) |
-| **prerender.py** | Genereert alle `_generated/` bestanden vóór de Quarto-build |
-| **merge_pages_quarto.py** | Voegt alle HTML-pagina's samen in één navigeerbaar bestand (SPA of PDF-lay-out) |
-| **monolith** | Bakt alle CSS/JS/afbeeldingen inline in de samengevoegde HTML |
-| **WeasyPrint** | Converteert de samengevoegde HTML naar PDF |
-| **Docker** | Bevat alle tools; geen lokale installaties nodig |
-| **Lua filter** (`filters/finding-meta.lua`) | Voegt automatisch een styled header in op finding- en exploit-detailpagina's |
-
----
-
-## Vereisten
-
-| Tool | Installatie |
-|------|-------------|
-| Docker Desktop | [docker.com/get-started](https://www.docker.com/get-started/) |
-
-> Geen lokale Python, Quarto of monolith nodig — alles zit in de container.
-
----
+Quarto-gebaseerde rapporttool voor WeIT-securityonderzoeken. Findings, endpoints en tasks schrijf je als losse Markdown-bestanden; tabellen, overzichten, navigatie en voorblad worden automatisch gemaakt. Het resultaat is één zelfstandig HTML- of PDF-bestand.
 
 ## Snel starten
 
-```bash
-docker compose build
-docker compose up
-```
-
-Open `http://localhost:8000` in je browser. Live reload is actief.
-
-Bij een update van de Dockerfile (bijv. nieuwe Quarto- of monolith-versie):
+Enige vereiste: Docker (en Python 3 voor `new-report.sh`).
 
 ```bash
-docker compose build
+docker compose build                                        # eenmalig, en na een update
+bash scripts/new-report.sh 2026-KlantNaam --klant "Klant NV" --type "Pentestrapport — Webapplicatie"
+bash scripts/preview.sh 2026-KlantNaam                      # http://localhost:8000, live reload
+bash scripts/export-pdf.sh 2026-KlantNaam
+bash scripts/export-html.sh 2026-KlantNaam
+bash scripts/export-html.sh 2026-KlantNaam --feedback       # intern, met internal_notes
 ```
+
+Exports komen in `export/`. Windows: `scripts\new-report.ps1` en `scripts\export-html.ps1`.
+
+## Isolatie tussen rapporten
+
+Elke preview en export draait in een tijdelijke werkmap met **alleen dat ene rapport** en de gedeelde huisstijl (`scripts/workspace.py`). Andere rapporten worden er nooit naartoe gekopieerd.
+
+- De zijbalk wordt per rapport opgebouwd; je hoeft geen `_quarto.yml` meer aan te passen.
+- Een include of symlink naar een ander rapport laat de export stoppen.
+- De export controleert zelf nog eens op verwijzingen naar andere rapporten.
+- `tasks-feedback` en `internal_notes` zitten niet in de klantversie.
+- De preview is enkel vanaf je eigen toestel bereikbaar.
+- Klantrapporten, `export/` en `_backup/` staan in `.gitignore`; de pre-commit hook weigert ze ook. **Ze zitten dus niet in git: maak er zelf een versleutelde back-up van.**
+
+## Voorblad
+
+Het WeIT-voorblad (zelfde als cyberveiligheidsplan en offertes) wordt gevuld vanuit `engagement.yml`:
+
+```yaml
+rapport:
+  klant: "Klant NV"
+  type: "Pentestrapport — Webapplicatie"
+  datum: "Januari 2027"
+  uitvoerder: "WeIT"
+  versie: "1.0"
+  referentie: "PT-2027-001"   # optioneel
+```
+
+## Ouder rapport omzetten
+
+Rapporten van vóór eind december 2026 gebruikten OWASP-codes van 2021 met het label 2025. De export weigert ze tot je ze omzet; er wordt eerst een kopie in `_backup/` gezet:
+
+```bash
+python3 scripts/migreer_rapport.py 2026-KlantNaam           # vereist PyYAML en Markdown, of draai het via:
+docker compose run --rm report python3 scripts/migreer_rapport.py 2026-KlantNaam
+```
+
+## Structuur
+
+```
+quarto-base.yml            Gedeelde Quarto-instellingen (nooit klantgegevens)
+docs/assets/               Huisstijl: weit.css (scherm), pdf.css (PDF), lettertypes, logo
+docs/templates/            Startbestanden voor een nieuw rapport
+docs/snippets/             Herbruikbare tekstblokken
+docs/reports/<rapport>/    Eén map per rapport
+filters/finding-meta.lua   Kop boven elke finding
+scripts/
+  workspace.py             Geïsoleerde werkmap + navigatie
+  prerender.py             Tabellen, overzichten en voorblad
+  export.py                HTML-, PDF- en feedback-export
+  merge_pages_quarto.py    Pagina's samenvoegen
+  new_report.py            Nieuw rapport
+  migreer_rapport.py       Oud rapport omzetten
+  generate_sbom.py         SBOM
+```
+
+Per rapport: `engagement.yml`, `index.qmd`, `executive-summary.md`, `scope.md`, `findings/`, `endpoints/`, `tasks/`, `uitgevoerde-exploits/`, `assets/screenshots/`. Extra `.md`- of `.qmd`-pagina's in de rapportmap komen vanzelf mee. Lege tasks- en endpointpagina's worden weggelaten.
 
 ---
 
-## Projectstructuur
-
-```
-RepportbuilderTool/
-├── _quarto.yml                    # Quarto-siteconfiguratie + sidebar-navigatie
-├── Dockerfile                     # Python 3.12 + Quarto + monolith + WeasyPrint
-├── docker-compose.yml             # Bind-mount + port 8000
-├── requirements.txt               # Python-deps: pyyaml, markdown, weasyprint, pygments
-├── index.qmd                      # Root-index (startpagina van de preview)
-│
-├── docs/
-│   ├── assets/
-│   │   ├── css/
-│   │   │   └── weit.css           # WeIT-branding, alle component-stijlen
-│   │   ├── js/
-│   │   │   └── custom.js          # Sorting + kleurcodering in OWASP-tabellen
-│   │   └── images/
-│   │       ├── weit-logo.png      # WeIT-logo / favicon
-│   │       └── weit-banner.png    # WeIT-banner voor titelblad en startpagina
-│   │
-│   ├── templates/                 # Startbestanden voor nieuwe rapporten
-│   │   ├── pentest-report.md      # Cover + exec summary (→ wordt index.qmd)
-│   │   ├── executive-summary.md   # Samenvatting + <!-- RISK_OVERVIEW --> placeholder
-│   │   ├── bevindingen-overzicht.qmd
-│   │   ├── bevindingen-per-severity.qmd
-│   │   ├── tasks.qmd              # Task board
-│   │   ├── endpoint-matrix.qmd    # Endpoint × task type matrix
-│   │   ├── owasp-coverage.qmd     # OWASP coverage tabel
-│   │   ├── tasks-feedback.qmd     # Feedback export (nooit in normale export)
-│   │   ├── engagement.yml         # Task types configuratie
-│   │   └── finding.md             # Leeg finding-bestand
-│   │
-│   ├── snippets/                  # Herbruikbare tekstblokken
-│   │   ├── boilerplate/
-│   │   │   ├── confidentiality.md
-│   │   │   ├── scope-disclaimer.md
-│   │   │   └── weit-kmo-portefeuille.md
-│   │   ├── methodology/
-│   │   │   └── owasp-top10.md
-│   │   ├── findings/
-│   │   │   └── missing-security-headers.md
-│   │   └── remediation/
-│   │       └── patch-management.md
-│   │
-│   └── reports/
-│       ├── 2026-KlantNaam/           # Volledig uitgewerkt voorbeeldrapport (30 findings)
-│       ├── 2026-Johan-Annonimized-repport/   # Geanonimiseerde versie (demo in sidebar)
-│       └── YYYY-Voorbeeld/        # Minimaal sjabloon
-│
-├── filters/
-│   └── finding-meta.lua           # Lua-filter: styled header op finding-detailpagina's
-│
-├── scripts/
-│   ├── start.sh                   # Docker CMD: prerender + quarto preview
-│   ├── new-report.sh              # Nieuw engagement scaffolden (Bash)
-│   ├── new-report.ps1             # Nieuw engagement scaffolden (Windows)
-│   ├── export-html.sh             # Export → standalone HTML, optioneel --feedback (Bash)
-│   ├── export-html.ps1            # Export → standalone HTML, optioneel -Feedback (Windows)
-│   ├── export-pdf.sh              # Export → PDF (Bash/Docker)
-│   ├── prerender.py               # Pre-render hook (genereert _generated/ bestanden)
-│   └── merge_pages_quarto.py      # Samenvoeger: multi-pagina HTML → 1 bestand
-│
-└── export/                        # Gegenereerde standalone HTML/PDF exports
-```
-
-**Structuur per engagement** (`docs/reports/2026-KlantNaam/`):
-
-```
-index.qmd                      # Cover + executive summary
-executive-summary.md           # Vrije tekst + <!-- RISK_OVERVIEW --> placeholder
-scope.md
-bevindingen-overzicht.qmd      # OWASP Top 10 tabel
-bevindingen-per-severity.qmd   # Findings per severity
-tasks.qmd                      # Task board (werktijdens het pentest)
-endpoint-matrix.qmd            # Endpoint × task type coverage
-owasp-coverage.qmd             # OWASP categorieën × tasks × findings
-tasks-feedback.qmd             # Feedback export (uitgesloten van normale export)
-engagement.yml                 # Task types voor dit engagement
-findings/
-  _metadata.yml                # Activeert finding-meta.lua filter
-  ReflectedXSS.md
-  ...
-uitgevoerde-exploits/
-  _metadata.yml
-  ...
-endpoints/
-  ENDP-001-login-api.md
-  ...
-tasks/
-  TASK-001-xss-login.md
-  ...
-assets/screenshots/
-_generated/                    # Auto-gegenereerd door prerender.py
-```
-
-> Klantmappen (`docs/reports/YYYY-*/`) staan in `.gitignore` — bewaar rapporten op beveiligde opslag.
-
----
-
-## Workflow
-
-### 1. Nieuw engagement aanmaken
-
-**Bash (in Docker of macOS/Linux):**
-```bash
-docker compose exec report bash scripts/new-report.sh 2026-KlantNaam
-```
-
-**Windows:**
-```powershell
-.\scripts\new-report.ps1 -Engagement 2026-KlantNaam
-```
-
-Het script maakt de volledige mapstructuur aan en print de YAML-blok die je toevoegt aan `_quarto.yml` onder `website.sidebar.contents`.
-
----
-
-### 2. Endpoints registreren
+## Endpoints registreren
 
 Maak één `.md`-bestand per endpoint in `endpoints/`. De bestandsnaam begint met het ID — dat ID is ook de naam van de Caido replay collection.
 
@@ -194,7 +104,7 @@ VS Code snippet: `weit-endpoint`
 
 ---
 
-### 3. Tasks bijhouden
+## Tasks bijhouden
 
 Maak één `.md`-bestand per taak in `tasks/`. Het prefix van de bestandsnaam is het ID.
 
@@ -206,7 +116,7 @@ title: "XSS testing op login endpoint"
 type: xss
 endpoints:
   - ENDP-001
-owasp: A03:2025
+owasp: A05:2025
 priority: high
 status: in-progress
 caido_collection: TASK-001
@@ -244,7 +154,7 @@ VS Code snippet: `weit-task`
 
 ---
 
-### 4. Engagement types configureren
+## Engagement types configureren
 
 `engagement.yml` in de root van het rapport bepaalt de task types voor de endpoint-matrix en badge-validatie:
 
@@ -271,7 +181,7 @@ Als `engagement.yml` niet bestaat valt `prerender.py` terug op de standaardlijst
 
 ---
 
-### 5. Findings schrijven
+## Findings schrijven
 
 Maak één `.md`-bestand per finding in `findings/`:
 
@@ -279,7 +189,7 @@ Maak één `.md`-bestand per finding in `findings/`:
 ---
 title: "Reflected XSS op zoekpagina"
 severity: high          # critical | high | medium | low | info
-owasp: A03:2025         # of API1, API2, … voor API-rapporten
+owasp: A05:2025         # of API1, API2, … voor API-rapporten
 component: "/search?q="
 ---
 
@@ -306,162 +216,7 @@ VS Code snippet: `weit-new-finding`
 
 ---
 
-### 6. Lokaal bekijken
-
-```bash
-docker compose up
-```
-
-Open `http://localhost:8000`. Wijzigingen zijn meteen zichtbaar via live reload.
-
-Bij het opstarten (via `scripts/start.sh`):
-1. `prerender.py` genereert alle `_generated/` bestanden
-2. Quarto start in preview-modus op poort 8000
-
----
-
-### 7. Exporteren als standalone HTML
-
-**Windows:**
-```powershell
-.\scripts\export-html.ps1 -Report 2026-KlantNaam
-```
-
-**Bash:**
-```bash
-bash scripts/export-html.sh 2026-KlantNaam
-```
-
-Resultaat: `export/2026-KlantNaam-<timestamp>.html` — één zelfstandig bestand met alle assets inline.
-
----
-
-### 8. Feedback export
-
-De feedback export is een apart zelfstandig HTML-bestand met het task board, inclusief `internal_notes` en invulbare feedback-velden. Bedoeld voor interne review of overdracht naar een collega — **nooit** voor de klant.
-
-**Windows:**
-```powershell
-.\scripts\export-html.ps1 -Report 2026-KlantNaam -Feedback
-```
-
-**Bash:**
-```bash
-bash scripts/export-html.sh 2026-KlantNaam --feedback
-```
-
-Resultaat: `export/2026-KlantNaam-feedback-<timestamp>.html`
-
-De ontvanger opent het bestand in de browser, vult de feedback-velden in (contenteditable) en klikt **💾 Sla feedback op** om een snapshot te downloaden met alle ingevulde content.
-
-> `tasks-feedback.html` is hard uitgesloten van de normale rapportmerge via `EXCLUDE_FROM_MERGE` in `merge_pages_quarto.py`. `internal_notes` kan nooit per ongeluk in een publiek rapport terechtkomen.
-
----
-
-### 9. Exporteren als PDF
-
-```bash
-bash scripts/export-pdf.sh 2026-KlantNaam
-```
-
-Resultaat: `export/2026-KlantNaam-<timestamp>.pdf`
-
----
-
-## Export-pipeline in detail
-
-**Normale export** (4 stappen):
-
-```
-[1/4] prerender.py
-      Leest findings/*.md, endpoints/*.md, tasks/*.md
-      Genereert _generated/ bestanden (zie tabel hieronder)
-
-[2/4] quarto render
-      Bouwt de volledige site naar _site/
-
-[3/4] merge_pages_quarto.py
-      Voegt alle rapport-pagina's samen (tasks-feedback.html uitgesloten)
-      HTML-modus:  SPA met JavaScript-navigatie, sidebar intact
-      PDF-modus:   Alle secties gestapeld, navigatie verborgen
-      Schrijft naar _site/docs/reports/<rapport>/merged.html
-
-[4/4] monolith (HTML) of WeasyPrint (PDF)
-      Start tijdelijk HTTP-server op poort 18765
-      Bakt alle CSS/JS/afbeeldingen inline
-      Schrijft naar export/<rapport>-<timestamp>.html/.pdf
-```
-
-**Feedback export** (stap 3 anders):
-
-```
-[1/4] prerender.py --feedback
-      Genereert ook task_board_feedback.md (met internal_notes)
-
-[2/4] quarto render
-
-[3/4] — merge overgeslagen —
-
-[4/4] monolith op tasks-feedback.html
-      Schrijft naar export/<rapport>-feedback-<timestamp>.html
-```
-
----
-
-## Gegenereerde bestanden (`_generated/`)
-
-`prerender.py` schrijft voor elk rapport naar `_generated/`:
-
-| Bestand | Inhoud | Gebruikt door |
-|---------|--------|---------------|
-| `executive_summary.md` | `executive-summary.md` met risico-tabel op `<!-- RISK_OVERVIEW -->` | `index.qmd` |
-| `findings_table_web.md` | OWASP Web Top 10 (2025) tabel met findings gelinkt | `bevindingen-overzicht.qmd` |
-| `findings_table_api.md` | OWASP API Top 10 (2023) tabel | (voor API-rapporten) |
-| `findings_by_severity.md` | Compacte lijst per severity | `bevindingen-per-severity.qmd` |
-| `findings_overview.md` | Volledige finding-kaarten met markdown body | (beschikbaar voor extra pagina's) |
-| `task_board.md` | Tasks gegroepeerd op status, gesorteerd op priority | `tasks.qmd` |
-| `endpoint_matrix.md` | Matrix endpoint × task type met status-badges en gaps | `endpoint-matrix.qmd` |
-| `owasp_task_matrix.md` | OWASP categorieën met gekoppelde tasks en findings | `owasp-coverage.qmd` |
-| `task_board_feedback.md` | Task board + internal_notes + contenteditable feedback divs | `tasks-feedback.qmd` (enkel `--feedback`) |
-
-> `_generated/` staat in `.gitignore` — bestanden worden bij elke build opnieuw aangemaakt.
-
----
-
-## `_quarto.yml` aanpassen voor een nieuw rapport
-
-Na `new-report.sh` / `new-report.ps1` print het script de volledige YAML die je plakt in `_quarto.yml`:
-
-```yaml
-      - section: "2026-KlantNaam"
-        contents:
-          - text: "Overzicht"
-            href: docs/reports/2026-KlantNaam/index.qmd
-          - text: "OWASP Top 10"
-            href: docs/reports/2026-KlantNaam/bevindingen-overzicht.qmd
-          - text: "Severity levels"
-            href: docs/reports/2026-KlantNaam/bevindingen-per-severity.qmd
-          - text: "Tasks"
-            href: docs/reports/2026-KlantNaam/tasks.qmd
-          - text: "Endpoint Matrix"
-            href: docs/reports/2026-KlantNaam/endpoint-matrix.qmd
-          - text: "OWASP Coverage"
-            href: docs/reports/2026-KlantNaam/owasp-coverage.qmd
-          - section: "Bevindingen"
-            contents:
-              - section: "Critical"
-                contents: []
-              - section: "High"
-                contents:
-                  - docs/reports/2026-KlantNaam/findings/NaamVanFinding.md
-              ...
-          - section: "Annex"
-            contents:
-              - section: "Uitgevoerde Exploits"
-                contents: []
-```
-
-Findings voeg je toe onder de juiste severity-sectie. `tasks-feedback.qmd` staat bewust niet in de nav — Quarto rendert het wel, maar het verschijnt niet in de sidebar.
+Een onbekende severity, onbekende OWASP-code of kapotte YAML stopt de export met een duidelijke melding.
 
 ---
 
@@ -492,48 +247,12 @@ Alle snippets starten met `weit-`:
 | `weit-new-exploit` | Frontmatter + structuur voor een exploit-rapport |
 | `weit-task` | YAML frontmatter voor een nieuw task-bestand |
 | `weit-endpoint` | YAML frontmatter voor een nieuw endpoint-bestand |
-| `weit-titelblad` | Cover page HTML-blok |
 | `weit-confidentiality` | Vertrouwelijkheidsclausule |
 | `weit-scope-disclaimer` | Scope-afbakening disclaimer |
 | `weit-methodology-owasp` | OWASP Testing Guide methodologie-alinea |
 | `weit-finding-headers` | Kant-en-klare finding: ontbrekende security headers |
 | `weit-remediation-patch` | Standaard patch management remediatie |
 | `weit-critical/high/medium/low/info` | Severity badge divs voor inline gebruik |
-
----
-
-## Architectuur — hoe de tool werkt
-
-```
-docs/reports/NAAM/
-  findings/*.md    ─┐
-  endpoints/*.md   ─┤─► prerender.py ──► _generated/*.md
-  tasks/*.md       ─┤   (YAML parse,
-  engagement.yml   ─┘    table gen,
-  executive-                risk inject)
-  summary.md      ──►           │
-                                ▼
-                         quarto render
-                         (.qmd/.md → HTML,
-                          Lua filter,
-                          weit.css)
-                                │
-                                ▼ _site/docs/reports/NAAM/*.html
-                                │
-                    ┌───────────┴────────────┐
-                    │ normale export         │ feedback export
-                    ▼                        ▼
-             merge_pages_quarto.py    tasks-feedback.html
-             (SPA of PDF layout,      (tasks-feedback.qmd
-              tasks-feedback          uitgesloten)
-              uitgesloten)
-                    │                        │
-                    ▼                        ▼
-                 monolith               monolith
-                    │                        │
-                    ▼                        ▼
-        export/NAAM-<ts>.html   export/NAAM-feedback-<ts>.html
-```
 
 ---
 
@@ -549,32 +268,13 @@ Relatief pad vanuit `docs/reports/<naam>/` → `../../snippets/...`
 
 ---
 
-## Zonder Docker
+## Versies en SBOM
 
-Lokaal draaien (vereist Python 3.10+, Quarto en monolith in PATH):
+Quarto en monolith staan gepind in de `Dockerfile`, Python-pakketten in `requirements.lock`. Python-pakketten bijwerken:
 
 ```bash
-pip install -r requirements.txt
-python3 scripts/prerender.py
-quarto preview
+docker run --rm -v "$PWD":/w python:3.12-slim sh -c "pip install -q -r /w/requirements.txt && pip freeze" > requirements.lock
+docker compose build
 ```
 
-Export:
-```bash
-bash scripts/export-html.sh 2026-KlantNaam
-bash scripts/export-html.sh 2026-KlantNaam --feedback
-.\scripts\export-html.ps1 -Report 2026-KlantNaam -Feedback
-```
-
----
-
-## Versies updaten
-
-Versies zijn gepind in `Dockerfile` als ARG-variabelen:
-
-```dockerfile
-ARG QUARTO_VERSION=1.9.37
-ARG MONOLITH_VERSION=2.10.1
-```
-
-Na aanpassing: `docker compose build`.
+`sbom.cdx.json` (CycloneDX) wordt door de pre-commit hook bijgewerkt en in CI gecontroleerd. Na een nieuwe clone eenmalig: `git config core.hooksPath .githooks`.

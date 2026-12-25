@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
 """
-Merge alle Quarto book-pagina's van een rapport in één HTML-bestand.
+Voegt de pagina's van één rapport samen tot één HTML-document (door export.py).
 
-Modi:
-  html  (standaard) — SPA-navigatie, sidebar intact, één pagina zichtbaar tegelijk
-  pdf               — Alle pagina's gestapeld, sidebar/nav verborgen, print-CSS
-
-Gebruik:
-  python merge_pages_quarto.py <site_dir> <report> <output_html>
-  python merge_pages_quarto.py <site_dir> <report> <output_html> --pdf
+  html — navigeerbaar bestand met zijbalk, één pagina zichtbaar tegelijk
+  pdf  — alle pagina's onder elkaar, zonder navigatie, met pdf.css
 """
 import re
-import sys
+from html import escape
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -42,36 +37,9 @@ SECTION_LABELS = {
     "findings":             "Bevindingen",
 }
 
-# Pages excluded from the normal report merge (e.g. feedback export — contains internal notes)
-EXCLUDE_FROM_MERGE = {"tasks-feedback"}
-
-PRINT_CSS = """<style>
-  /* PDF-modus: verberg navigatie-elementen */
-  #quarto-sidebar,
-  #quarto-sidebar-glass,
-  #quarto-margin-sidebar,
-  #quarto-header,
-  .quarto-secondary-nav,
-  .quarto-title-breadcrumbs,
-  nav.quarto-page-breadcrumbs,
-  .page-navigation,
-  .nav-page { display: none !important; }
-
-  /* Hoofdinhoud op volledige breedte */
-  #quarto-content { display: block !important; }
-  main.content { margin-left: 0 !important; width: 100% !important; max-width: 100% !important; }
-
-  /* Paginabreuk vóór elke sectie (behalve de eerste) */
-  .pdf-section + .pdf-section { page-break-before: always; }
-
-  /* Zorg dat finding-cards niet halverwege worden afgebroken */
-  .finding-detail-header,
-  .finding-card { page-break-inside: avoid; }
-</style>"""
-
 # Force all sidebar sections expanded in the merged SPA
 SIDEBAR_EXPAND_CSS = """<style>
-  .sidebar-item-section > .sidebar-children { display: block !important; }
+  #quarto-sidebar ul.collapse { display: block !important; }
   .sidebar-item-toggle { display: none !important; }
 </style>"""
 
@@ -120,14 +88,26 @@ SPA_JS = r"""<script>
     var a = e.target.closest('a[href]');
     if (!a) return;
     var href = a.getAttribute('href');
-    if (!href || /^(#|mailto:|data:|javascript:)/.test(href)) return;
+    if (!href || /^(mailto:|data:|javascript:)/.test(href)) return;
+    if (href.charAt(0) === '#'){
+      // Anker op een andere (verborgen) pagina: toon eerst die pagina
+      var doel = href.length > 1 && document.getElementById(decodeURIComponent(href.slice(1)));
+      var sectie = doel && doel.closest('.spa-section');
+      if (sectie && sectie.style.display === 'none'){
+        e.preventDefault();
+        e.stopPropagation();
+        showPage(sectie.dataset.pageId);
+        doel.scrollIntoView();
+      }
+      return;
+    }
     var isExternal = /^https?:\/\//.test(href) &&
                      !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(href);
     if (isExternal) return;
-    if (showPage(href)){
-      e.preventDefault();
-      e.stopPropagation();
-    }
+    // Interne links blijven altijd binnen dit bestand, ook als de pagina niet bestaat
+    showPage(href);
+    e.preventDefault();
+    e.stopPropagation();
   }, true);
 })();
 </script>"""
@@ -155,7 +135,7 @@ def extract_page_title(html):
 def inject_title_heading(content, title, level=2):
     """Strip the title-block-header and prepend title as h{level} body heading."""
     content = TITLE_BLOCK_RE.sub('', content)
-    if title:
+    if title and 'class="voorblad"' not in content:
         content = f'<h{level} class="page-title">{title}</h{level}>\n' + content.lstrip()
     return content
 
@@ -170,37 +150,24 @@ def fix_relative_urls(html, base_url):
     return html
 
 
-def collect_pages(site_dir, report):
-    report_dir = site_dir / "docs" / "reports" / report
-    if not report_dir.exists():
-        print(f"Fout: {report_dir} bestaat niet", file=sys.stderr)
-        sys.exit(1)
-
+def collect_pages(site_dir, pagina_ids):
+    """Pagina's in de volgorde die workspace.py bepaald heeft."""
     pages = []
+    for pagina_id in pagina_ids:
+        pad = site_dir / f"{pagina_id}.html"
+        if not pad.exists():
+            raise FileNotFoundError(f"Quarto heeft {pagina_id}.html niet gemaakt")
+        pages.append((pagina_id, pad, f"/{pagina_id}.html"))
+    return pages
 
-    # Main index page first
-    main_path = report_dir / "index.html"
-    pages.append((f"docs/reports/{report}/index", main_path,
-                   f"/docs/reports/{report}/index.html"))
 
-    # Other root-level pages (sorted alphabetically, excluding index.html and excluded pages)
-    for f in sorted(report_dir.glob("*.html")):
-        if f.stem == "index":
-            continue
-        if f.stem in EXCLUDE_FROM_MERGE:
-            continue
-        rel = f"docs/reports/{report}/{f.stem}"
-        pages.append((rel, f, f"/{rel}.html"))
+def set_title(html, titel):
+    return re.sub(r"<title>.*?</title>", lambda _: f"<title>{escape(titel)}</title>",
+                  html, count=1, flags=re.DOTALL)
 
-    # Subfolder pages
-    for sub in ("uitgevoerde-exploits", "findings"):
-        sub_dir = report_dir / sub
-        if sub_dir.exists():
-            for f in sorted(sub_dir.glob("*.html")):
-                rel = f"docs/reports/{report}/{sub}/{f.stem}"
-                pages.append((rel, f, f"/{rel}.html"))
 
-    return pages, main_path
+def anker(pagina_id):
+    return "pagina-" + re.sub(r"[^A-Za-z0-9_-]+", "-", pagina_id)
 
 
 def _current_sub(page_id):
@@ -211,18 +178,7 @@ def _current_sub(page_id):
     return None
 
 
-def make_sidebar_filter_css(report):
-    """Hide sidebar sections that belong to other reports (uses CSS :has())."""
-    return (
-        "<style>\n"
-        "  #quarto-sidebar li.sidebar-item-section"
-        f":has(a.sidebar-link[href*=\"/docs/reports/\"]:not([href*=\"/{report}/\"])) "
-        "{ display: none !important; }\n"
-        "</style>"
-    )
-
-
-def build_html_mode(pages, base_html, report=""):
+def build_html_mode(pages, base_html):
     sections = []
     toc_divs = []
     seen_subs = set()
@@ -262,66 +218,51 @@ def build_html_mode(pages, base_html, report=""):
         lambda _: f'<main class="content" id="quarto-document-content">\n{spa_content}\n</main>',
         base_html, count=1,
     )
-    extra_css = SIDEBAR_EXPAND_CSS
-    if report:
-        extra_css += "\n" + make_sidebar_filter_css(report)
-    result = result.replace("</head>", extra_css + "\n</head>", 1)
+    result = result.replace("</head>", SIDEBAR_EXPAND_CSS + "\n</head>", 1)
     return result.replace("</body>", toc_store + "\n" + SPA_JS + "\n</body>", 1)
 
 
-def build_pdf_mode(pages, base_html):
+def build_pdf_mode(pages, base_html, voettekst):
     sections = []
     seen_subs = set()
+    ankers = {site_url: anker(pagina_id) for pagina_id, _, site_url in pages}
 
-    for page_id, html_path, site_url in pages:
+    def intern(match):
+        """Links tussen pagina's worden sprongen binnen de PDF."""
+        url = match.group(1)
+        if not url.startswith("/"):
+            return match.group(0)
+        doel = ankers.get(url.split("#")[0])
+        return f'href="#{doel}"' if doel else ""
+
+    for pagina_id, html_path, site_url in pages:
         raw = html_path.read_text(encoding="utf-8")
-        title   = extract_page_title(raw)
-        content = extract_main(raw)
-        content = fix_relative_urls(content, site_url)
-        content = inject_title_heading(content, title, level=2)
+        content = fix_relative_urls(extract_main(raw), site_url)
+        content = inject_title_heading(content, extract_page_title(raw), level=2)
+        content = re.sub(r'href="([^"]*)"', intern, content)
 
-        sub = _current_sub(page_id)
+        sub = _current_sub(pagina_id)
         divider = ""
         if sub and sub not in seen_subs:
             seen_subs.add(sub)
             divider = f'<h1 class="section-divider">{SECTION_LABELS[sub]}</h1>\n'
+        sections.append(f'<section class="pdf-section" id="{anker(pagina_id)}">\n'
+                        + divider + content + "\n</section>")
 
-        sections.append(
-            f'<section class="pdf-section">\n' + divider + content + "\n</section>"
-        )
-
-    all_content = "\n".join(sections)
-    result = MAIN_RE.sub(
-        lambda _: f'<main class="content" id="quarto-document-content">\n{all_content}\n</main>',
-        base_html, count=1,
-    )
-    return result.replace("</head>", PRINT_CSS + "\n</head>", 1)
-
-
-def main():
-    if len(sys.argv) < 4:
-        print(f"Gebruik: {sys.argv[0]} <site_dir> <report> <output_html> [--pdf]")
-        sys.exit(1)
-
-    site_dir    = Path(sys.argv[1])
-    report      = sys.argv[2]
-    output_path = Path(sys.argv[3])
-    pdf_mode    = "--pdf" in sys.argv
-
-    pages, main_path = collect_pages(site_dir, report)
-    print(f"  {len(pages)} pagina's gevonden")
-
-    base_html = main_path.read_text(encoding="utf-8")
-
-    if pdf_mode:
-        result = build_pdf_mode(pages, base_html)
-    else:
-        result = build_html_mode(pages, base_html, report)
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(result, encoding="utf-8")
-    print(f"  Geschreven naar: {output_path}")
+    # Alleen de inhoud: zijbalk en navigatie horen niet in een PDF
+    kop = re.search(r"<head>.*?</head>", base_html, re.DOTALL).group(0)
+    kop = re.sub(r"<script\b.*?</script>", "", kop, flags=re.DOTALL)
+    kop = fix_relative_urls(kop, pages[0][2])
+    voet = voettekst.replace("\\", "").replace('"', "'").replace("<", "").replace("\n", " ")
+    kop = kop.replace("</head>", '<link rel="stylesheet" href="/docs/assets/css/pdf.css">\n'
+                      f'<style>@page {{ @bottom-left {{ content: "{voet}"; }} }}\n'
+                      '@page voorblad { @bottom-left { content: none; } }</style>\n</head>')
+    return ('<!DOCTYPE html>\n<html lang="nl">' + kop
+            + '<body><main class="content" id="quarto-document-content">\n'
+            + "\n".join(sections) + "\n</main></body></html>")
 
 
-if __name__ == "__main__":
-    main()
+def merge(site_dir, pagina_ids, titel, pdf=False, voettekst=""):
+    pages = collect_pages(Path(site_dir), pagina_ids)
+    base = set_title(pages[0][1].read_text(encoding="utf-8"), titel)
+    return build_pdf_mode(pages, base, voettekst) if pdf else build_html_mode(pages, base)

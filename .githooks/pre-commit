@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# 1. Klantrapporten en exports mogen nooit in git.  2. SBOM actueel houden.
+set -euo pipefail
+fout="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^(docs/reports/|export/|_backup/)' | grep -v '^docs/reports/YYYY-Voorbeeld/' || true)"
+if [[ -n "$fout" ]]; then
+  printf 'GEWEIGERD: klantgegevens horen niet in git:\n%s\n' "$fout" >&2
+  exit 1
+fi
+if git diff --cached --name-only | grep -qE '^(requirements\.lock|Dockerfile|scripts/generate_sbom\.py)$'; then
+  python3 scripts/generate_sbom.py
+  git add sbom.cdx.json
+fi

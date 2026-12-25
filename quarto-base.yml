@@ -1,0 +1,22 @@
+# Gedeelde Quarto-instellingen. workspace.py vult per rapport de titel, de
+# pagina's en de zijbalk in. Zet hier dus nooit een klantrapport in.
+project:
+  type: website
+  output-dir: _site
+  resources:
+    - docs/assets/
+
+website:
+  favicon: docs/assets/images/weit-logo.png
+
+lang: nl
+from: markdown+autolink_bare_uris
+
+format:
+  html:
+    theme: cosmo
+    css: docs/assets/css/weit.css
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    smooth-scroll: true

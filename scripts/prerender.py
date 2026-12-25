@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
 """
-Pre-render script voor Quarto pentest rapporten.
-Schrijft gegenereerde blokken naar docs/reports/<naam>/_generated/
-zodat index.qmd ze kan includen via {{< include >}}.
+Genereert de automatische blokken (_generated/*.md) van één rapport.
 
-Wordt automatisch uitgevoerd door Quarto vóór het renderen:
-  project:
-    pre-render: python3 scripts/prerender.py
-
-Flags:
-  --feedback   Genereert ook task_board_feedback.md (met internal_notes
-               en contenteditable feedback divs).
+Wordt opgeroepen door workspace.py op een geïsoleerde kopie van het rapport,
+nooit op de bronmap zelf. Foute invoer (kapotte YAML, onbekende severity of
+OWASP-code) stopt de build: een bevinding mag nooit stil verkeerd terechtkomen.
 """
 
 import re
-import sys
+from html import escape
 from pathlib import Path
 
 import markdown as md_lib
@@ -29,90 +23,68 @@ SEVERITY_RANK  = {s: i for i, s in enumerate(SEVERITY_ORDER)}
 
 OWASP_WEB_CATEGORIES = [
     ("A01", "Broken Access Control",
-     "Access control enforces policy such that users cannot act outside of their intended "
-     "permissions. Failures typically lead to unauthorized information disclosure, modification, "
-     "or destruction of all data or performing a business function outside the user's limits."),
-    ("A02", "Cryptographic Failures",
-     "Failures related to cryptography (or lack thereof) which often lead to exposure of "
-     "sensitive data. This includes data in transit and at rest — weak algorithms, missing "
-     "encryption, improper key management, and insecure protocols."),
-    ("A03", "Injection",
-     "Injection flaws, such as SQL, NoSQL, OS, and LDAP injection, occur when untrusted data "
-     "is sent to an interpreter as part of a command or query. An attacker's hostile data can "
-     "trick the interpreter into executing unintended commands or accessing data without "
-     "proper authorization."),
-    ("A04", "Insecure Design",
-     "Insecure design is a broad category representing different weaknesses expressed as "
-     "'missing or ineffective control design.' It focuses on risks related to design and "
-     "architectural flaws, calling for more use of threat modeling, secure design patterns, "
-     "and reference architectures."),
-    ("A05", "Security Misconfiguration",
-     "Security misconfiguration is the most commonly seen issue. This is commonly a result of "
-     "insecure default configurations, incomplete or ad hoc configurations, open cloud storage, "
-     "misconfigured HTTP headers, and verbose error messages containing sensitive information."),
-    ("A06", "Vulnerable and Outdated Components",
-     "Components such as libraries, frameworks, and other software modules run with the same "
-     "privileges as the application. If a vulnerable component is exploited, such an attack "
-     "can facilitate serious data loss or server takeover."),
-    ("A07", "Identification and Authentication Failures",
-     "Application functions related to authentication and session management are often "
-     "implemented incorrectly, allowing attackers to compromise passwords, keys, or session "
-     "tokens, or to exploit other implementation flaws to assume other users' identities "
-     "temporarily or permanently."),
-    ("A08", "Software and Data Integrity Failures",
-     "Software and data integrity failures relate to code and infrastructure that does not "
-     "protect against integrity violations. This includes insecure deserialization, use of "
-     "plugins, libraries, or modules from untrusted sources, and CI/CD pipeline integrity issues."),
-    ("A09", "Security Logging and Monitoring Failures",
-     "Insufficient logging and monitoring, coupled with missing or ineffective integration "
-     "with incident response, allows attackers to further attack systems, maintain persistence, "
-     "pivot to more systems, and tamper, extract, or destroy data."),
-    ("A10", "Server-Side Request Forgery (SSRF)",
-     "SSRF flaws occur whenever a web application is fetching a remote resource without "
-     "validating the user-supplied URL. It allows an attacker to coerce the application to "
-     "send a crafted request to an unexpected destination, even when protected by a firewall, "
-     "VPN, or another type of network ACL."),
+     "Toegangscontrole zorgt ervoor dat gebruikers niet buiten hun rechten kunnen handelen. "
+     "Faalt die controle, dan kunnen gegevens onbevoegd ingezien, gewijzigd of verwijderd worden. "
+     "Sinds de editie 2025 valt ook Server-Side Request Forgery (SSRF) hieronder."),
+    ("A02", "Security Misconfiguration",
+     "Systemen, applicaties of clouddiensten die onveilig zijn ingesteld: standaardinstellingen, "
+     "overbodige functies, ontbrekende security headers of foutmeldingen die te veel prijsgeven."),
+    ("A03", "Software Supply Chain Failures",
+     "Zwakke plekken in de keten waarmee software gebouwd, verspreid en bijgewerkt wordt, zoals "
+     "kwetsbare, verouderde of gemanipuleerde bibliotheken en andere componenten van derden."),
+    ("A04", "Cryptographic Failures",
+     "Ontbrekende, zwakke of verkeerd toegepaste versleuteling, waardoor gevoelige gegevens tijdens "
+     "transport of opslag kunnen uitlekken. Ook slecht sleutelbeheer hoort hierbij."),
+    ("A05", "Injection",
+     "Onbetrouwbare invoer wordt als commando, query of script uitgevoerd. Voorbeelden zijn SQL-, "
+     "NoSQL- en OS-command-injectie en cross-site scripting (XSS)."),
+    ("A06", "Insecure Design",
+     "Fouten in het ontwerp zelf: beveiligingsmaatregelen die ontbreken of niet volstaan. Zulke "
+     "fouten los je niet op met een betere implementatie alleen."),
+    ("A07", "Authentication Failures",
+     "Zwakke plekken in het aanmelden of in het sessiebeheer, waardoor een aanvaller zich als een "
+     "andere gebruiker kan voordoen."),
+    ("A08", "Software or Data Integrity Failures",
+     "Code of gegevens worden vertrouwd zonder dat hun integriteit gecontroleerd is, bijvoorbeeld "
+     "bij onveilige deserialisatie of updates zonder handtekening."),
+    ("A09", "Security Logging and Alerting Failures",
+     "Onvoldoende logging, opvolging en alarmering, waardoor aanvallen niet of te laat worden "
+     "opgemerkt en er niet tijdig gereageerd wordt."),
+    ("A10", "Mishandling of Exceptional Conditions",
+     "Fouten en uitzonderlijke situaties worden niet correct afgehandeld. Dat kan leiden tot "
+     "onvoorspelbaar gedrag, datalekken of controles die bij een fout toch toegang geven."),
 ]
 
 OWASP_API_CATEGORIES = [
     ("API1", "Broken Object Level Authorization",
-     "APIs tend to expose endpoints that handle object identifiers, creating a wide attack "
-     "surface of Object Level Access Control issues. Object level authorization checks should "
-     "be considered in every function that accesses a data source using an ID from the user."),
+     "De API controleert niet of de gebruiker recht heeft op het opgevraagde object. Door een ID "
+     "aan te passen kan een aanvaller gegevens van anderen bereiken."),
     ("API2", "Broken Authentication",
-     "Authentication mechanisms are often implemented incorrectly, allowing attackers to "
-     "compromise authentication tokens or to exploit implementation flaws to assume other "
-     "user's identities temporarily or permanently."),
+     "Fouten in de authenticatie, waardoor een aanvaller tokens kan misbruiken of zich als een "
+     "andere gebruiker kan voordoen."),
     ("API3", "Broken Object Property Level Authorization",
-     "This category combines API3:2019 Excessive Data Exposure and API6:2019 Mass Assignment, "
-     "focusing on the root cause: the lack of or improper authorization validation at the "
-     "object property level."),
+     "De toegang tot afzonderlijke velden van een object wordt niet goed gecontroleerd. Daardoor "
+     "worden te veel gegevens getoond of kunnen beschermde velden aangepast worden."),
     ("API4", "Unrestricted Resource Consumption",
-     "Satisfying API requests requires resources such as network bandwidth, CPU, memory, and "
-     "storage. Successful attacks can lead to Denial of Service or an increase of operational costs."),
+     "Er zijn geen limieten op het gebruik van bandbreedte, rekenkracht, geheugen of betalende "
+     "diensten, met uitval of hoge kosten als mogelijk gevolg."),
     ("API5", "Broken Function Level Authorization",
-     "Complex access control policies with different hierarchies, groups, and roles, and an "
-     "unclear separation between administrative and regular functions, tend to lead to "
-     "authorization flaws."),
+     "Gewone gebruikers kunnen functies oproepen die voor beheerders of andere rollen bedoeld zijn."),
     ("API6", "Unrestricted Access to Sensitive Business Flows",
-     "APIs vulnerable to this risk expose a business flow without compensating for how the "
-     "functionality could harm the business if used excessively in an automated manner."),
+     "Een gevoelig bedrijfsproces, zoals bestellen of reserveren, kan geautomatiseerd en op grote "
+     "schaal misbruikt worden."),
     ("API7", "Server Side Request Forgery",
-     "SSRF flaws can occur when an API is fetching a remote resource without validating the "
-     "user-supplied URI, enabling an attacker to coerce the application to send crafted "
-     "requests to unexpected destinations."),
+     "De API haalt een externe bron op zonder de opgegeven URL te controleren. Een aanvaller kan de "
+     "server zo verzoeken laten sturen naar interne of andere onbedoelde systemen."),
     ("API8", "Security Misconfiguration",
-     "APIs and the systems supporting them typically contain complex configurations. Software "
-     "and DevOps engineers can miss these configurations, or don't follow security best "
-     "practices, opening the door for different types of attacks."),
+     "De API of de onderliggende systemen zijn onveilig ingesteld, bijvoorbeeld door "
+     "standaardinstellingen, te ruime CORS-regels of ontbrekende updates."),
     ("API9", "Improper Inventory Management",
-     "APIs tend to expose more endpoints than traditional web applications, making proper and "
-     "updated documentation highly important. A proper inventory of hosts and deployed API "
-     "versions is important to mitigate deprecated API versions and exposed debug endpoints."),
-    ("API10", "Unsafe Consumption of External APIs",
-     "Developers tend to trust data received from third-party APIs more than user input, and "
-     "so tend to adopt weaker security standards. Attackers go after integrated third-party "
-     "services instead of trying to compromise the target API directly."),
+     "Er is geen volledig zicht op API-versies en endpoints, waardoor oude versies of "
+     "debug-endpoints ongemerkt bereikbaar blijven."),
+    ("API10", "Unsafe Consumption of APIs",
+     "Gegevens van externe API's worden te snel vertrouwd. Een aanvaller kan de toepassing dan via "
+     "een gekoppelde dienst aanvallen."),
 ]
 
 TABLE_REGISTRY = {
@@ -142,24 +114,48 @@ _OWASP_CANONICAL_ORDER = [c[0] for c in OWASP_WEB_CATEGORIES + OWASP_API_CATEGOR
 # Findings — parsing
 # ---------------------------------------------------------------------------
 
+class RapportFout(Exception):
+    """Fout in de rapportbron die de gebruiker zelf moet rechtzetten."""
+
+
+def _lees_yaml(tekst: str, bron: Path) -> dict:
+    try:
+        data = yaml.safe_load(tekst) or {}
+    except yaml.YAMLError as fout:
+        raise RapportFout(f"{bron.name}: ongeldige YAML\n{fout}") from fout
+    if not isinstance(data, dict):
+        raise RapportFout(f"{bron.name}: YAML moet uit 'veld: waarde' bestaan")
+    return data
+
+
+def controleer_finding(meta: dict, bron: Path):
+    sev = str(meta["severity"]).strip().lower()
+    if sev not in SEVERITY_ORDER:
+        raise RapportFout(
+            f"{bron.name}: onbekende severity '{sev}' (kies uit {', '.join(SEVERITY_ORDER)})")
+    meta["severity"] = sev
+    codes = meta["owasp"] if isinstance(meta["owasp"], list) else str(meta["owasp"]).split(",")
+    for code in codes:
+        cat = _normalize_owasp(code)
+        if cat and cat not in _OWASP_CAT_NAMES:
+            raise RapportFout(f"{bron.name}: onbekende OWASP-code '{code}'")
+
+
 def parse_finding(filepath: Path):
     text = filepath.read_text(encoding="utf-8-sig")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     match = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)", text, re.DOTALL)
     if match:
-        try:
-            meta = yaml.safe_load(match.group(1)) or {}
-        except yaml.YAMLError:
-            meta = {}
+        meta = _lees_yaml(match.group(1), filepath)
         body = match.group(2).strip()
     else:
-        meta = {}
-        body = text.strip()
+        raise RapportFout(f"{filepath.name}: YAML-blok bovenaan ontbreekt (tussen --- en ---)")
     meta.setdefault("title", filepath.stem)
     meta.setdefault("severity", "info")
     meta.setdefault("owasp", "")
     meta.setdefault("component", "—")
     meta["_slug"] = filepath.stem
+    controleer_finding(meta, filepath)
     return meta, body
 
 
@@ -179,7 +175,7 @@ def sev_badge(severity):
 def load_engagement_config(report_dir: Path) -> dict:
     cfg = report_dir / "engagement.yml"
     if cfg.exists():
-        return yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+        return _lees_yaml(cfg.read_text(encoding="utf-8-sig"), cfg)
     return {}
 
 
@@ -194,10 +190,7 @@ def _parse_frontmatter(filepath: Path) -> dict:
     text = filepath.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     match = re.match(r"^---\s*\n(.*?)\n---\s*\n?", text, re.DOTALL)
     if match:
-        try:
-            return yaml.safe_load(match.group(1)) or {}
-        except yaml.YAMLError:
-            return {}
+        return _lees_yaml(match.group(1), filepath)
     return {}
 
 
@@ -749,102 +742,80 @@ def generate_owasp_task_matrix(tasks: list, findings: list) -> str:
 # Orchestratie
 # ---------------------------------------------------------------------------
 
-def process_report(report_dir: Path, feedback_mode: bool = False):
-    findings_dir  = report_dir / "findings"
-    endpoints_dir = report_dir / "endpoints"
-    tasks_dir     = report_dir / "tasks"
-    generated_dir = report_dir / "_generated"
+VOORBLAD_VELDEN = [("datum", "Datum"), ("uitvoerder", "Uitgevoerd door"),
+                   ("referentie", "Referentie"), ("versie", "Versie")]
 
-    if not findings_dir.exists():
-        return
 
-    findings = []
-    for fp in sorted(findings_dir.glob("*.md")):
-        meta, body = parse_finding(fp)
-        findings.append((meta, body))
-
-    generated_dir.mkdir(exist_ok=True)
-
-    def raw_html(content):
-        return f"```{{=html}}\n{content}\n```\n"
-
-    # Executive summary with risk table
-    exec_path = report_dir / "executive-summary.md"
-    if exec_path.exists():
-        content  = exec_path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
-        risk_html = f"```{{=html}}\n{generate_risk_table(findings)}\n```\n"
-        content  = content.replace("<!-- RISK_OVERVIEW -->", risk_html)
-        (generated_dir / "executive_summary.md").write_text(content, encoding="utf-8")
-
-    (generated_dir / "findings_table_web.md").write_text(
-        raw_html(generate_owasp_table(findings, "WEB")), encoding="utf-8"
+def generate_voorblad(rapport: dict) -> str:
+    """WeIT-voorblad, zelfde ontwerp als het cyberveiligheidsplan en de offertes."""
+    meta = "".join(
+        f'<div><div class="lbl">{label}</div><div class="val">{escape(str(rapport[veld]))}</div></div>'
+        for veld, label in VOORBLAD_VELDEN if rapport.get(veld)
     )
-    (generated_dir / "findings_table_api.md").write_text(
-        raw_html(generate_owasp_table(findings, "API")), encoding="utf-8"
-    )
-    (generated_dir / "findings_by_severity.md").write_text(
-        raw_html(generate_findings_by_severity(findings)), encoding="utf-8"
-    )
-    (generated_dir / "findings_overview.md").write_text(
-        raw_html(generate_overview(findings)), encoding="utf-8"
-    )
+    return f"""<style>#title-block-header {{ display: none; }}</style>
+<section class="voorblad">
+<div class="glow"></div>
+<div class="kop">
+<div class="brand">
+<div class="logo">WeIT<span class="dot">.</span>be</div>
+<div class="tag">// cybersecurity · infrastructuur · maatwerk · automatisering</div>
+</div>
+<div class="code"><span class="k">const</span> <span class="v">WeIT</span> = {{<br>&nbsp;&nbsp;<span class="p">focus</span>: <span class="s">"resultaat"</span>,<br>&nbsp;&nbsp;<span class="p">aanpak</span>: <span class="s">"pragmatisch"</span>,<br>&nbsp;&nbsp;<span class="p">transparantie</span>: <span class="b">true</span>}}</div>
+</div>
+<div class="onder">
+<div class="kicker">{escape(str(rapport.get("type", "Pentestrapport")))}</div>
+<div class="bar"></div>
+<div class="client">{escape(str(rapport.get("klant", "")))}</div>
+<div class="rule"></div>
+<div class="meta">{meta}</div>
+</div>
+</section>"""
 
-    print(f"[prerender] {report_dir.name}: {len(findings)} findings → {generated_dir}")
 
-    # Task & endpoint generation (only when those dirs exist)
-    has_endpoints = endpoints_dir.exists()
-    has_tasks     = tasks_dir.exists()
-    if not (has_endpoints or has_tasks):
-        return
+def _schrijf(pad: Path, inhoud: str):
+    """Schrijf enkel bij een echte wijziging, zodat live reload niet blijft herladen."""
+    if not pad.exists() or pad.read_text(encoding="utf-8") != inhoud:
+        pad.write_text(inhoud, encoding="utf-8")
 
-    config     = load_engagement_config(report_dir)
-    task_types = get_task_types(config)
 
-    endpoints = []
-    if has_endpoints:
-        for fp in sorted(endpoints_dir.glob("*.md")):
-            endpoints.append(parse_endpoint(fp))
+def _raw_html(inhoud: str) -> str:
+    return f"```{{=html}}\n{inhoud}\n```\n"
 
-    tasks = []
-    if has_tasks:
-        for fp in sorted(tasks_dir.glob("*.md")):
-            tasks.append(parse_task(fp))
 
-    if not (endpoints or tasks):
-        return
+def process_report(report_dir: Path, feedback_mode: bool = False) -> dict:
+    """Genereer alle blokken en geef de ingelezen gegevens terug voor de navigatie."""
+    generated = report_dir / "_generated"
+    generated.mkdir(exist_ok=True)
 
-    findings_by_slug = {meta["_slug"]: meta for meta, _ in findings}
+    config    = load_engagement_config(report_dir)
+    findings  = [parse_finding(f) for f in sorted((report_dir / "findings").glob("*.md"))]
+    findings.sort(key=lambda f: sev_rank(f[0]))
+    endpoints = [parse_endpoint(f) for f in sorted((report_dir / "endpoints").glob("*.md"))]
+    tasks     = [parse_task(f) for f in sorted((report_dir / "tasks").glob("*.md"))]
+    by_slug   = {meta["_slug"]: meta for meta, _ in findings}
 
-    (generated_dir / "task_board.md").write_text(
-        raw_html(generate_task_board(tasks, findings_by_slug)), encoding="utf-8"
-    )
-    (generated_dir / "endpoint_matrix.md").write_text(
-        raw_html(generate_endpoint_matrix(endpoints, tasks, task_types)), encoding="utf-8"
-    )
-    (generated_dir / "owasp_task_matrix.md").write_text(
-        raw_html(generate_owasp_task_matrix(tasks, findings)), encoding="utf-8"
-    )
-
+    blokken = {
+        "titelblad":            generate_voorblad(config.get("rapport") or {}),
+        "findings_table_web":   generate_owasp_table(findings, "WEB"),
+        "findings_table_api":   generate_owasp_table(findings, "API"),
+        "findings_by_severity": generate_findings_by_severity(findings),
+        "findings_overview":    generate_overview(findings),
+        "task_board":           generate_task_board(tasks, by_slug),
+        "endpoint_matrix":      generate_endpoint_matrix(endpoints, tasks, get_task_types(config)),
+        "owasp_task_matrix":    generate_owasp_task_matrix(tasks, findings),
+    }
     if feedback_mode:
-        (generated_dir / "task_board_feedback.md").write_text(
-            raw_html(generate_task_board_feedback(tasks, findings_by_slug)), encoding="utf-8"
-        )
-        print(f"[prerender] {report_dir.name}: feedback board gegenereerd")
+        blokken["task_board_feedback"] = generate_task_board_feedback(tasks, by_slug)
+    for naam, inhoud in blokken.items():
+        _schrijf(generated / f"{naam}.md", _raw_html(inhoud))
 
-    print(f"[prerender] {report_dir.name}: {len(endpoints)} endpoints, {len(tasks)} tasks")
+    samenvatting = report_dir / "executive-summary.md"
+    if samenvatting.exists():
+        tekst = samenvatting.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+        _schrijf(generated / "executive_summary.md",
+                 tekst.replace("<!-- RISK_OVERVIEW -->", _raw_html(generate_risk_table(findings))))
 
-
-def main():
-    feedback_mode = "--feedback" in sys.argv
-    project_root  = Path(__file__).parent.parent
-    reports_dir   = project_root / "docs" / "reports"
-    if not reports_dir.exists():
-        print("[prerender] docs/reports/ niet gevonden.")
-        return
-    for report_dir in sorted(reports_dir.iterdir()):
-        if report_dir.is_dir() and not report_dir.name.startswith("."):
-            process_report(report_dir, feedback_mode=feedback_mode)
-
-
-if __name__ == "__main__":
-    main()
+    print(f"[prerender] {report_dir.name}: {len(findings)} findings, "
+          f"{len(endpoints)} endpoints, {len(tasks)} tasks")
+    return {"config": config, "findings": [m for m, _ in findings],
+            "endpoints": endpoints, "tasks": tasks}

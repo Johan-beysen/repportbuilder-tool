@@ -1,4 +1,12 @@
-# Engagement-specifieke configuratie
+# Gegevens op het voorblad en in de voettekst
+rapport:
+  klant: "KLANT_NAAM"
+  type: "RAPPORT_TYPE"
+  datum: "MAAND JAAR"
+  uitvoerder: "UITVOERDER"
+  versie: "1.0"
+  # referentie: "PT-2026-001"   # optioneel
+
 # Pas task_types aan naargelang het type engagement (web, api, mobile, ...)
 # prerender.py valt terug op de ingebakken standaardlijst als dit bestand niet bestaat.
 

@@ -1,0 +1,31 @@
+# Gegevens op het voorblad en in de voettekst
+rapport:
+  klant: "Voorbeeldklant"
+  type: "Pentestrapport — Webapplicatie"
+  datum: "Januari 2026"
+  uitvoerder: "WeIT"
+  versie: "1.0"
+  # referentie: "PT-2026-001"   # optioneel
+
+# Pas task_types aan naargelang het type engagement (web, api, mobile, ...)
+# prerender.py valt terug op de ingebakken standaardlijst als dit bestand niet bestaat.
+
+task_types:
+  - xss
+  - sqli
+  - bac
+  - idor
+  - csrf
+  - method-enforcement
+  - auth-bypass
+  - ssrf
+  - info-disclosure
+  - tls-config
+  - header-check
+  - business-logic
+  # Voeg engagement-specifieke types toe zonder prerender.py aan te raken:
+  # - jwt-attack
+  # - websocket
+  # - graphql-introspection
+  # - rate-limiting
+  # - llm-prompt-injection

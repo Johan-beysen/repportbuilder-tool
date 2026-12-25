@@ -1,5 +1,3 @@
-# Executive Summary — KlantNaam
-
 ## Samenvatting
 
 Korte omschrijving van de opdracht, het doel en de algemene bevindingen.

@@ -1,8 +1,8 @@
 ---
 title: "Titel van de bevinding"
 severity: high
-owasp: API2
-component: "/api/v1/endpoint"
+owasp: A05:2025
+component: "/pad/of/endpoint"
 ---
 
 ### Vaststellingen

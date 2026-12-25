@@ -1,4 +1,6 @@
-# Scope — KlantNaam
+---
+title: "Scope"
+---
 
 {{< include ../../snippets/boilerplate/scope-disclaimer.md >}}
 

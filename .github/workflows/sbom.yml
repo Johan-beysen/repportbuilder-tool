@@ -1,0 +1,14 @@
+# Vangnet naast de pre-commit hook: faalt als sbom.cdx.json niet actueel is.
+name: SBOM
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/generate_sbom.py --check

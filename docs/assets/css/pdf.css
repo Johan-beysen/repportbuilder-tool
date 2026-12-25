@@ -1,269 +1,60 @@
-/* ============================================================
-   WeasyPrint PDF Styles — WeIT Security Report
-   ============================================================ */
-
-/* @page rules zijn altijd paged-media en doen geen kwaad in de web-view */
+/* PDF-opmaak (WeasyPrint). Wordt enkel door de PDF-export geladen. */
 
 @page {
   size: A4;
-  margin: 28mm 20mm 25mm 20mm;
-
-  @bottom-left {
-    content: "// WeIT \2014  Vertrouwelijk";
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 8pt;
-    color: #888888;
-    border-top: 1px solid #e0e0e0;
-    padding-top: 4pt;
-  }
-
-  @bottom-right {
-    content: counter(page) " / " counter(pages);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 8pt;
-    color: #888888;
-    border-top: 1px solid #e0e0e0;
-    padding-top: 4pt;
-  }
+  margin: 20mm 18mm 22mm 18mm;
+  @bottom-left  { font: 7.5pt Arial, "Liberation Sans", sans-serif; color: #8a8f98; }
+  @bottom-right { content: counter(page); font: 8pt "WeIT Mono", monospace; color: #1f9d6b; }
+}
+@page voorblad {
+  margin: 0;
+  background: #111214;
+  @bottom-left  { content: none; }
+  @bottom-right { content: none; }
 }
 
-/* Cover/eerste pagina: geen footer */
-@page :first {
-  @bottom-left  { content: none; border: none; }
-  @bottom-right { content: none; border: none; }
+html, body { background: #fff; }
+body { font-size: 10pt; line-height: 1.5; }
+main.content { display: block; margin: 0; padding: 0; width: 100%; max-width: 100%; }
+
+.pdf-section + .pdf-section { break-before: page; }
+h1, h2, h3, h4, h5 { break-after: avoid; line-height: 1.25; }
+h1 { font-size: 22pt; margin: 0 0 6mm; }
+h2 { font-size: 15pt; margin: 7mm 0 3mm; }
+h2.page-title { font-size: 18pt; margin-top: 0; }
+h3 { font-size: 12pt; margin: 6mm 0 2mm; }
+h4, h5 { font-size: 10.5pt; margin: 4mm 0 2mm; }
+tr { break-inside: avoid; }
+.owasp-findings-table summary { font-size: 8.5pt; }
+.finding-detail-header, .finding-card, .finding-line, img { break-inside: avoid; }
+img { max-width: 100%; }
+thead { display: table-header-group; }
+pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre code > span { display: inline; }
+td, th, p, li { overflow-wrap: anywhere; }
+
+/* Voorblad: exacte maten van het cyberveiligheidsplan en de offertes */
+.voorblad {
+  page: voorblad;
+  display: block;
+  width: 210mm;
+  height: 297mm;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  break-after: page;
 }
-
-/* ============================================================
-   Print-specifieke overrides (WeasyPrint gebruikt media_type="print")
-   ============================================================ */
-@media print {
-
-  /* --- Navigatie verbergen --- */
-  #quarto-sidebar,
-  #quarto-sidebar-glass,
-  #quarto-margin-sidebar,
-  #quarto-header,
-  .quarto-secondary-nav,
-  .quarto-title-breadcrumbs,
-  nav.quarto-page-breadcrumbs,
-  .page-navigation,
-  .nav-page,
-  .headerlink {
-    display: none !important;
-  }
-
-  /* Content volledige breedte */
-  #quarto-content {
-    max-width: 100% !important;
-    margin: 0 !important;
-  }
-
-  main.content {
-    margin-left: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-
-  /* --- Typografie --- */
-  body {
-    font-size: 10.5pt;
-    line-height: 1.6;
-    color: #111111;
-    font-family: Arial, Helvetica, sans-serif;
-  }
-
-  /* --- Headings --- */
-  h1 {
-    page-break-before: always;
-    page-break-after: avoid;
-    font-size: 20pt;
-    color: #111111;
-    border-bottom: 2px solid #1d9e75;
-    padding-bottom: 4pt;
-    margin-top: 0;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  /* Eerste h1 breekt niet voor zichzelf */
-  article h1:first-child,
-  .md-content h1:first-child {
-    page-break-before: avoid;
-  }
-
-  h2 {
-    page-break-after: avoid;
-    font-size: 14pt;
-    color: #111111;
-    border-bottom: 1px solid #d0d0d0;
-    padding-bottom: 2pt;
-    margin-top: 1.2em;
-  }
-
-  h3 {
-    page-break-after: avoid;
-    font-size: 11.5pt;
-    color: #1d9e75;
-    margin-top: 1em;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  h4, h5, h6 {
-    page-break-after: avoid;
-    font-size: 10.5pt;
-  }
-
-  /* --- Afbeeldingen (WeasyPrint embeddet ze automatisch) --- */
-  img {
-    max-width: 100%;
-    height: auto;
-    page-break-inside: avoid;
-  }
-
-  /* --- Tabellen --- */
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    font-size: 9pt;
-    page-break-inside: auto;
-  }
-
-  th, td {
-    border: 1px solid #d0d0d0;
-    padding: 4pt 7pt;
-    vertical-align: top;
-  }
-
-  /* thead herhaalt op elke pagina */
-  thead {
-    display: table-header-group;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  thead th {
-    background-color: #111111 !important;
-    color: #ffffff !important;
-  }
-
-  /* --- Code --- */
-  pre, code {
-    font-family: 'Courier New', Courier, monospace;
-  }
-
-  pre {
-    font-size: 8pt;
-    background-color: #f5f5f5;
-    border: 1px solid #dddddd;
-    border-left: 3px solid #1d9e75;
-    padding: 8pt;
-    page-break-inside: avoid;
-    white-space: pre-wrap;
-    word-break: break-all;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  code {
-    font-size: 8.5pt;
-    background-color: #f5f5f5;
-    padding: 1pt 3pt;
-    border-radius: 2pt;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  /* --- Admonitions (mkdocs-material) --- */
-  .admonition {
-    border-left: 3px solid #1d9e75;
-    padding: 8pt 10pt;
-    margin: 8pt 0;
-    page-break-inside: avoid;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  /* --- Finding cards --- */
-  .finding-card {
-    page-break-inside: avoid;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  /* --- Severity badges --- */
-  [class^="sev-"] {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  /* --- Links --- */
-  a {
-    color: #1d9e75;
-    text-decoration: none;
-  }
-
-  /* --- details/summary: altijd open in PDF --- */
-  details {
-    display: block;
-  }
-
-  details > summary {
-    display: none;
-  }
-
-  details > *:not(summary) {
-    display: block;
-  }
-
-  /* --- OWASP table kleuren bewaren --- */
-  .owasp-findings-table thead th,
-  .findings-summary-table thead th {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  /* --- Titelblad (full-bleed op A4) --- */
-  .titelblad {
-    /* negatieve margins compenseren de pagina-marges zodat de cover bleedt */
-    margin: -28mm -20mm 0 -20mm;
-    width: calc(100% + 40mm);
-    height: 297mm;
-    min-height: 0;
-    padding: 28mm 22mm;
-    box-sizing: border-box;
-    border-radius: 0;
-    page-break-after: always;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  .titelblad::before {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  .titelblad-klant {
-    font-size: 54pt;
-    page-break-before: avoid !important;
-    border-bottom: none !important;
-    padding-bottom: 0 !important;
-    color: #ffffff !important;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-
-  .titelblad-type {
-    font-size: 26pt;
-  }
-
-  .titelblad-type,
-  .titelblad-accent,
-  .titelblad-meta,
-  .meta-label,
-  .meta-value,
-  .titelblad-logo {
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-}
+.voorblad .glow { right: -40mm; bottom: 40mm; width: 200mm; height: 200mm; }
+.voorblad .kop { position: static; display: block; }
+.voorblad .brand { position: absolute; top: 26mm; left: 22mm; }
+.voorblad .logo { font-size: 30pt; letter-spacing: -.5pt; }
+.voorblad .tag { margin-top: 3mm; font-size: 7.5pt; }
+.voorblad .code { position: absolute; top: 22mm; right: 20mm; font-size: 8.5pt; }
+.voorblad .onder { position: absolute; left: 22mm; right: 22mm; bottom: 26mm; }
+.voorblad .kicker { font-size: 8pt; letter-spacing: 2.4pt; }
+.voorblad .bar { width: 14mm; height: 1.2mm; margin: 5mm 0 7mm; }
+.voorblad .client { font-size: 38pt; }
+.voorblad .rule { margin: 10mm 0 7mm; }
+.voorblad .meta { gap: 6mm 14mm; }
+.voorblad .lbl { font-size: 6.5pt; letter-spacing: 1.4pt; }
+.voorblad .val { margin-top: 2mm; font-size: 10pt; }

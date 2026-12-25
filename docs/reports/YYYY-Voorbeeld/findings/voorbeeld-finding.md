@@ -1,7 +1,7 @@
 ---
 title: "Reflected XSS op zoekpagina"
 severity: high
-owasp: A03:2025
+owasp: A05:2025
 component: "/search?q="
 ---
 
